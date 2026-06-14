@@ -1,27 +1,28 @@
 import type { LayoutNode, RadialLayout, InteractionMode, TrackedHand } from '../types'
 
-// ── Color palette (sci-fi: black/white + neon cyan/magenta) ──────────────────
-const COLOR_VIDEO_DIM       = 'rgba(0, 2, 8, 0.76)'
-const COLOR_NODE_FILL       = 'rgba(0, 4, 14, 0.90)'       // hollow node interior
-const COLOR_CENTER_STROKE   = '#ffffff'
-const COLOR_RING1_STROKE    = '#00e5ff'                     // electric cyan
-const COLOR_DFS_STROKE      = '#ff2d78'                     // neon magenta
-const COLOR_RING2_STROKE    = 'rgba(255,255,255,0.28)'
-const COLOR_LABEL           = 'rgba(210,240,255,0.82)'      // cool white
-const COLOR_LABEL_CENTER    = '#ffffff'
-const COLOR_AIM_LINE        = '#00e5ff'
-const COLOR_SKELETON        = 'rgba(0,229,255,0.65)'
-const COLOR_BADGE_BG        = 'rgba(0, 4, 14, 0.88)'
-const COLOR_BADGE_BORDER    = '#00e5ff'
-const COLOR_BADGE_TEXT      = '#00e5ff'
-const COLOR_CAROUSEL_HINT   = 'rgba(0,229,255,0.50)'
-const COLOR_SCANLINE        = 'rgba(0,0,0,0.045)'
+// ── Tron color palette ────────────────────────────────────────────────────────
+const TRON_CYAN          = '#00eeff'
+const TRON_ORANGE        = '#ff8800'
+const TRON_WHITE         = '#ffffff'
+const TRON_DIM           = 'rgba(0,238,255,0.32)'
 
-// Edge animation: dashes flow outward (center → ring node)
-const EDGE_DASH_ON   = 5
-const EDGE_DASH_GAP  = 14
+const COLOR_VIDEO_DIM    = 'rgba(0, 4, 16, 0.82)'
+const COLOR_NODE_FILL    = 'rgba(0, 6, 20, 0.92)'
+const COLOR_GRID         = 'rgba(0,238,255,0.045)'
+const COLOR_SCANLINE     = 'rgba(0,0,0,0.05)'
+const COLOR_LABEL        = 'rgba(190,245,255,0.85)'
+const COLOR_LABEL_CENTER = TRON_WHITE
+const COLOR_SKELETON     = 'rgba(0,238,255,0.70)'
+const COLOR_BADGE_BG     = 'rgba(0, 6, 20, 0.90)'
+
+// Edge animation
+const EDGE_DASH_ON   = 6
+const EDGE_DASH_GAP  = 12
 const EDGE_PERIOD    = EDGE_DASH_ON + EDGE_DASH_GAP
-const EDGE_SPEED     = 0.035
+const EDGE_SPEED     = 0.04
+
+// Labels only appear on nodes large enough to avoid overlap
+const LABEL_MIN_RADIUS  = 8
 
 const LABEL_FONT        = '10px "JetBrains Mono", "Courier New", monospace'
 const LABEL_CENTER_FONT = 'bold 11px "JetBrains Mono", "Courier New", monospace'
@@ -32,12 +33,26 @@ function truncate(s: string, max: number): string {
   return s.length > max ? s.slice(0, max - 1) + '…' : s
 }
 
-// ── Video dim overlay + scanlines ─────────────────────────────────────────────
+// ── Background: dark overlay + Tron grid + scanlines ─────────────────────────
+function drawTronGrid(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const CELL = 38
+  ctx.strokeStyle = COLOR_GRID
+  ctx.lineWidth = 0.5
+  ctx.setLineDash([])
+  for (let x = 0; x < w; x += CELL) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke()
+  }
+  for (let y = 0; y < h; y += CELL) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke()
+  }
+}
+
 export function drawVideoDim(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   ctx.fillStyle = COLOR_VIDEO_DIM
   ctx.fillRect(0, 0, w, h)
+  drawTronGrid(ctx, w, h)
   ctx.fillStyle = COLOR_SCANLINE
-  for (let y = 0; y < h; y += 4) {
+  for (let y = 0; y < h; y += 3) {
     ctx.fillRect(0, y, w, 1)
   }
 }
@@ -47,18 +62,18 @@ export function clearFrame(ctx: CanvasRenderingContext2D, w: number, h: number):
 }
 
 // ── Nodes ────────────────────────────────────────────────────────────────────
-function nodeStrokeColor(node: LayoutNode, mode: InteractionMode, isCenter: boolean): string {
-  if (isCenter) return COLOR_CENTER_STROKE
-  if (node.isActiveBranch && mode === 'RadialNav_DFS') return COLOR_DFS_STROKE
-  if (node.radius <= 6) return COLOR_RING2_STROKE
-  return COLOR_RING1_STROKE
+function nodeColor(node: LayoutNode, mode: InteractionMode, isCenter: boolean): string {
+  if (isCenter) return TRON_WHITE
+  if (node.isActiveBranch && mode === 'RadialNav_DFS') return TRON_ORANGE
+  if (node.radius <= 6) return TRON_DIM
+  return TRON_CYAN
 }
 
-function nodeGlowColor(stroke: string): string {
-  if (stroke === COLOR_CENTER_STROKE)  return 'rgba(255,255,255,0.55)'
-  if (stroke === COLOR_DFS_STROKE)     return 'rgba(255,45,120,0.65)'
-  if (stroke === COLOR_RING1_STROKE)   return 'rgba(0,229,255,0.60)'
-  return 'rgba(255,255,255,0.20)'
+function glowColor(color: string): string {
+  if (color === TRON_WHITE)   return 'rgba(255,255,255,0.60)'
+  if (color === TRON_ORANGE)  return 'rgba(255,136,0,0.65)'
+  if (color === TRON_CYAN)    return 'rgba(0,238,255,0.65)'
+  return 'rgba(0,238,255,0.25)'
 }
 
 export function drawNode(
@@ -70,46 +85,45 @@ export function drawNode(
 ): void {
   const { x, y, radius, highlighted, faded } = node
   const prevAlpha = ctx.globalAlpha
-  if (faded) ctx.globalAlpha = 0.20
+  if (faded) ctx.globalAlpha = 0.18
 
-  const scale = highlighted ? 1.28 : 1
-  const r = radius * scale
-  const stroke = nodeStrokeColor(node, mode, isCenter)
-  const glow   = nodeGlowColor(stroke)
+  const scale = highlighted ? 1.30 : 1
+  const r     = radius * scale
+  const color = nodeColor(node, mode, isCenter)
+  const glow  = glowColor(color)
 
   const wantsGlow = highlighted || isCenter || (node.isActiveBranch && mode === 'RadialNav_DFS')
-
   if (wantsGlow && !faded) {
     ctx.shadowColor = glow
-    ctx.shadowBlur  = highlighted ? 26 : isCenter ? 20 : 14
+    ctx.shadowBlur  = highlighted ? 28 : isCenter ? 22 : 16
   }
 
   if (isCenter) {
-    // Hollow reticle: dark fill + white ring
+    // Hollow reticle
     ctx.beginPath()
     ctx.arc(x, y, r, 0, 2 * Math.PI)
     ctx.fillStyle = COLOR_NODE_FILL
     ctx.fill()
     ctx.beginPath()
     ctx.arc(x, y, r, 0, 2 * Math.PI)
-    ctx.strokeStyle = stroke
+    ctx.strokeStyle = TRON_WHITE
     ctx.lineWidth = 2
     ctx.stroke()
   } else {
     // Solid neon dot
     ctx.beginPath()
     ctx.arc(x, y, r, 0, 2 * Math.PI)
-    ctx.fillStyle = stroke
+    ctx.fillStyle = color
     ctx.fill()
   }
 
   ctx.shadowBlur = 0
 
-  // Center node extras: crosshair ticks + slow-pulse outer ring
+  // Center: crosshair ticks + pulsing outer ring
   if (isCenter) {
-    const tickStart = r + 3
-    const tickLen   = 6
-    ctx.strokeStyle = 'rgba(255,255,255,0.40)'
+    const tickStart = r + 4
+    const tickLen   = 7
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'
     ctx.lineWidth   = 1
     for (let i = 0; i < 4; i++) {
       const a = (Math.PI / 2) * i
@@ -118,37 +132,43 @@ export function drawNode(
       ctx.lineTo(x + (tickStart + tickLen) * Math.cos(a), y + (tickStart + tickLen) * Math.sin(a))
       ctx.stroke()
     }
-    const pulseR = r + 8 + Math.sin(timestamp / 1100) * 4
+    const pulseR = r + 9 + Math.sin(timestamp / 1100) * 4
     ctx.beginPath()
     ctx.arc(x, y, pulseR, 0, 2 * Math.PI)
-    ctx.strokeStyle = 'rgba(255,255,255,0.09)'
-    ctx.lineWidth   = 1
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)'
+    ctx.lineWidth = 1
     ctx.stroke()
   }
 
-  // Highlighted: outer glow ring
+  // Highlighted ring1: outer ring
   if (highlighted && !isCenter) {
     ctx.beginPath()
     ctx.arc(x, y, r + 5, 0, 2 * Math.PI)
-    ctx.strokeStyle = stroke === COLOR_DFS_STROKE
-      ? 'rgba(255,45,120,0.40)'
-      : 'rgba(0,229,255,0.40)'
+    ctx.strokeStyle = color === TRON_ORANGE
+      ? 'rgba(255,136,0,0.45)'
+      : 'rgba(0,238,255,0.45)'
     ctx.lineWidth = 1
     ctx.stroke()
   }
 
   ctx.globalAlpha = prevAlpha
 
-  if (!faded) {
+  // Labels: only center and ring1-sized nodes (suppresses child/branch overlap)
+  if (!faded && (isCenter || radius >= LABEL_MIN_RADIUS)) {
     const font  = isCenter ? LABEL_CENTER_FONT : LABEL_FONT
-    const color = isCenter
+    const col   = isCenter
       ? COLOR_LABEL_CENTER
-      : highlighted ? '#00e5ff' : COLOR_LABEL
+      : highlighted ? TRON_CYAN : COLOR_LABEL
     ctx.font = font
-    ctx.fillStyle = color
-    ctx.textAlign = 'center'
+    if (highlighted || isCenter) {
+      ctx.shadowColor = isCenter ? 'rgba(255,255,255,0.40)' : 'rgba(0,238,255,0.50)'
+      ctx.shadowBlur  = 6
+    }
+    ctx.fillStyle    = col
+    ctx.textAlign    = 'center'
     ctx.textBaseline = 'top'
     ctx.fillText(truncate(node.label, MAX_LABEL_LEN), x, y + r + 5)
+    ctx.shadowBlur = 0
   }
 }
 
@@ -173,16 +193,16 @@ function drawFlowEdge(
   ctx.lineWidth = 1
   ctx.stroke()
 
-  // Animated neon dashes with glow
+  // Flowing neon dashes with glow
   ctx.shadowColor = glowShadow
-  ctx.shadowBlur  = 7
+  ctx.shadowBlur  = 8
   ctx.beginPath()
   ctx.moveTo(x0, y0)
   ctx.lineTo(x1, y1)
   ctx.setLineDash([EDGE_DASH_ON, EDGE_DASH_GAP])
   ctx.lineDashOffset = offset
   ctx.strokeStyle = colorDash
-  ctx.lineWidth = 1.5
+  ctx.lineWidth = 2
   ctx.stroke()
 
   ctx.shadowBlur = 0
@@ -199,29 +219,25 @@ export function drawEdges(
   for (const node of layout.ring1) {
     if (node.faded) continue
     drawFlowEdge(
-      ctx,
-      cx, cy, node.x, node.y,
-      timestamp,
-      'rgba(0,229,255,0.08)',
-      'rgba(0,229,255,0.72)',
-      'rgba(0,229,255,0.80)',
+      ctx, cx, cy, node.x, node.y, timestamp,
+      'rgba(0,238,255,0.10)',
+      'rgba(0,238,255,0.80)',
+      'rgba(0,238,255,0.85)',
     )
   }
 
   const nodePos = new Map<string, { x: number; y: number }>()
-  for (const n of layout.ring1)    nodePos.set(n.nodeId, { x: n.x, y: n.y })
-  for (const n of layout.subRing)  nodePos.set(n.nodeId, { x: n.x, y: n.y })
+  for (const n of layout.ring1)   nodePos.set(n.nodeId, { x: n.x, y: n.y })
+  for (const n of layout.subRing) nodePos.set(n.nodeId, { x: n.x, y: n.y })
 
   for (const node of layout.subRing) {
     const parent = node.parentId ? nodePos.get(node.parentId) : undefined
     if (!parent) continue
     drawFlowEdge(
-      ctx,
-      parent.x, parent.y, node.x, node.y,
-      timestamp,
-      'rgba(255,45,120,0.08)',
-      'rgba(255,45,120,0.68)',
-      'rgba(255,45,120,0.75)',
+      ctx, parent.x, parent.y, node.x, node.y, timestamp,
+      'rgba(255,136,0,0.10)',
+      'rgba(255,136,0,0.75)',
+      'rgba(255,136,0,0.80)',
     )
   }
 
@@ -234,12 +250,10 @@ export function drawEdges(
     }
     if (!closest) continue
     drawFlowEdge(
-      ctx,
-      closest.x, closest.y, node.x, node.y,
-      timestamp,
-      'rgba(255,255,255,0.06)',
-      'rgba(255,255,255,0.38)',
-      'rgba(255,255,255,0.40)',
+      ctx, closest.x, closest.y, node.x, node.y, timestamp,
+      'rgba(0,238,255,0.06)',
+      'rgba(0,238,255,0.40)',
+      'rgba(0,238,255,0.45)',
     )
   }
 }
@@ -250,20 +264,20 @@ export function drawAimLine(
   anchor: { x: number; y: number },
   angle: number,
 ): void {
-  const len = 100
+  const len = 110
   const tx = anchor.x + len * Math.cos(angle)
   const ty = anchor.y + len * Math.sin(angle)
 
-  ctx.shadowColor = 'rgba(0,229,255,0.70)'
-  ctx.shadowBlur  = 10
+  ctx.shadowColor = 'rgba(0,238,255,0.75)'
+  ctx.shadowBlur  = 12
   const grad = ctx.createLinearGradient(anchor.x, anchor.y, tx, ty)
-  grad.addColorStop(0, COLOR_AIM_LINE)
-  grad.addColorStop(1, 'rgba(0,229,255,0)')
+  grad.addColorStop(0, TRON_CYAN)
+  grad.addColorStop(1, 'rgba(0,238,255,0)')
   ctx.beginPath()
   ctx.moveTo(anchor.x, anchor.y)
   ctx.lineTo(tx, ty)
   ctx.strokeStyle = grad
-  ctx.lineWidth = 2
+  ctx.lineWidth = 2.5
   ctx.stroke()
   ctx.shadowBlur = 0
 }
@@ -285,8 +299,8 @@ export function drawLandmarkSkeleton(
   h: number,
 ): void {
   const lm = hand.landmarks
-  ctx.shadowColor = 'rgba(0,229,255,0.55)'
-  ctx.shadowBlur  = 4
+  ctx.shadowColor = 'rgba(0,238,255,0.60)'
+  ctx.shadowBlur  = 5
   ctx.strokeStyle = COLOR_SKELETON
   ctx.lineWidth = 1.5
   for (const [a, b] of HAND_CONNECTIONS) {
@@ -295,7 +309,7 @@ export function drawLandmarkSkeleton(
     ctx.lineTo((1 - lm[b].x) * w, lm[b].y * h)
     ctx.stroke()
   }
-  ctx.fillStyle = 'rgba(0,229,255,0.90)'
+  ctx.fillStyle = TRON_CYAN
   for (const p of lm) {
     ctx.beginPath()
     ctx.arc((1 - p.x) * w, p.y * h, 2.5, 0, 2 * Math.PI)
@@ -322,20 +336,20 @@ export function drawModeBadge(
 
   ctx.fillStyle = COLOR_BADGE_BG
   ctx.beginPath()
-  ctx.roundRect(bx, by, bw, bh, 4)
+  ctx.roundRect(bx, by, bw, bh, 3)
   ctx.fill()
 
-  ctx.shadowColor = 'rgba(0,229,255,0.50)'
-  ctx.shadowBlur  = 6
-  ctx.strokeStyle = COLOR_BADGE_BORDER
+  ctx.shadowColor = 'rgba(0,238,255,0.55)'
+  ctx.shadowBlur  = 7
+  ctx.strokeStyle = TRON_CYAN
   ctx.lineWidth   = 1
   ctx.beginPath()
-  ctx.roundRect(bx, by, bw, bh, 4)
+  ctx.roundRect(bx, by, bw, bh, 3)
   ctx.stroke()
   ctx.shadowBlur = 0
 
-  ctx.fillStyle = COLOR_BADGE_TEXT
-  ctx.textAlign = 'left'
+  ctx.fillStyle    = TRON_CYAN
+  ctx.textAlign    = 'left'
   ctx.textBaseline = 'middle'
   ctx.fillText(text, bx + pad, by + bh / 2)
 }
@@ -344,10 +358,10 @@ export function drawModeBadge(
 export function drawCarouselHints(ctx: CanvasRenderingContext2D, layout: RadialLayout): void {
   if (layout.ring1.filter(n => n.faded).length === 0) return
 
-  ctx.shadowColor = 'rgba(0,229,255,0.50)'
-  ctx.shadowBlur  = 5
-  ctx.strokeStyle = COLOR_CAROUSEL_HINT
-  ctx.lineWidth = 2
+  ctx.shadowColor = 'rgba(0,238,255,0.55)'
+  ctx.shadowBlur  = 6
+  ctx.strokeStyle = 'rgba(0,238,255,0.55)'
+  ctx.lineWidth   = 2
   const { x: cx, y: cy } = layout.anchor
   const mid = -Math.PI / 2
   ctx.beginPath()
@@ -373,9 +387,9 @@ export function drawFullLayout(
 
   drawEdges(ctx, layout, timestamp)
 
-  for (const node of layout.ring2)    drawNode(ctx, node, mode)
-  for (const node of layout.subRing)  drawNode(ctx, node, mode)
-  for (const node of layout.ring1)    drawNode(ctx, node, mode)
+  for (const node of layout.ring2)   drawNode(ctx, node, mode)
+  for (const node of layout.subRing) drawNode(ctx, node, mode)
+  for (const node of layout.ring1)   drawNode(ctx, node, mode)
   drawNode(ctx, layout.centerNode, mode, true, timestamp)
 
   if (hand) {

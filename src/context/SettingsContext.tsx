@@ -5,7 +5,7 @@ import { loadSettings, saveSettings } from '../store/db'
 const DEFAULT_SETTINGS: AppSettings = {
   homeNotePath: null,
   defaultMode: 'BFS',
-  devMode: true,
+  devMode: false,
 }
 
 interface SettingsContextValue {

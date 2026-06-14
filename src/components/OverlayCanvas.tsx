@@ -89,7 +89,7 @@ export default function OverlayCanvas({
         prevFocusedIdRef.current = ns.focusedNodeId
       }
 
-      const anchor = hand ? hand.smoothedAnchor : { x: w / 2, y: h / 2 }
+      const anchor = { x: w / 2, y: h / 2 }
       const pointingAngle = hand ? hand.pointingAngle : 0
 
       // Velocity-based ring spin: tilt from vertical drives continuous rotation
