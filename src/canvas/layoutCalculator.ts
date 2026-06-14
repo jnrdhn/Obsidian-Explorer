@@ -1,4 +1,5 @@
 import type { NavState, VaultGraph, RadialLayout, LayoutNode } from '../types'
+import { normalizeAngle } from '../math'
 
 const R1 = 180
 const MAX_VISIBLE = 7
@@ -212,8 +213,3 @@ function buildBranch(
   }
 }
 
-function normalizeAngle(a: number): number {
-  while (a > Math.PI) a -= 2 * Math.PI
-  while (a < -Math.PI) a += 2 * Math.PI
-  return a
-}

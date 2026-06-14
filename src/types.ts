@@ -109,8 +109,8 @@ export type NavAction =
   | { type: 'AIM'; pointingAngle: number }
   | { type: 'CONFIRM'; highlightedNodeId: string }
   | { type: 'BACK' }
-  | { type: 'CYCLE_CW'; ring1Count: number }
-  | { type: 'CYCLE_CCW'; ring1Count: number }
+  | { type: 'CYCLE_CW' }
+  | { type: 'CYCLE_CCW' }
   | { type: 'TOGGLE_MODE' }
   | { type: 'OPEN_PANEL' }
   | { type: 'CLOSE_PANEL' }

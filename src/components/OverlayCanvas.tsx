@@ -4,17 +4,12 @@ import { useGesture } from '../context/GestureContext'
 import { useNav } from '../context/NavContext'
 import { computeRadialLayout } from '../canvas/layoutCalculator'
 import { clearFrame, drawFullLayout } from '../canvas/renderer'
+import { normalizeAngle } from '../math'
 
 // Ring spin: tilt from vertical (pointing straight up = no spin)
 const SPIN_SPEED_SCALE = 0.07   // radians/frame per radian of tilt
 const SPIN_ACCEL       = 0.15   // EMA alpha — controls acceleration and coast-down
 const SPIN_DEAD_ZONE   = 0.12   // radians; tilt below this = target velocity zero
-
-function normalizeAngle(a: number): number {
-  while (a > Math.PI) a -= 2 * Math.PI
-  while (a < -Math.PI) a += 2 * Math.PI
-  return a
-}
 
 interface OverlayCanvasProps {
   navState: NavState

@@ -7,7 +7,7 @@ import {
   useRef,
 } from 'react'
 import type { NavState, NavAction, VaultGraph, GestureEvent } from '../types'
-import { navReducer, initialNavState, ring1Count } from '../state/navReducer'
+import { navReducer, initialNavState } from '../state/navReducer'
 import { useGesture } from './GestureContext'
 
 interface NavContextValue {
@@ -55,8 +55,6 @@ export function NavProvider({ children, graph, homeNodeId }: NavProviderProps) {
   const onGestureEvent = useCallback(
     (event: GestureEvent) => {
       const g = graphRef.current
-      const state = navStateRef.current
-      const count = g ? ring1Count(state, g) : 0
 
       switch (event.type) {
         case 'confirm': {
@@ -73,10 +71,10 @@ export function NavProvider({ children, graph, homeNodeId }: NavProviderProps) {
           dispatchRaw({ type: 'SET_FOCUS', nodeId: homeNodeId })
           break
         case 'cycle_cw':
-          dispatchRaw({ type: 'CYCLE_CW', ring1Count: count })
+          dispatchRaw({ type: 'CYCLE_CW' })
           break
         case 'cycle_ccw':
-          dispatchRaw({ type: 'CYCLE_CCW', ring1Count: count })
+          dispatchRaw({ type: 'CYCLE_CCW' })
           break
         case 'toggle_mode':
           dispatchRaw({ type: 'TOGGLE_MODE' })

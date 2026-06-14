@@ -8,11 +8,7 @@ export const initialNavState: NavState = {
   contentPanelOpen: false,
 }
 
-function ring1Count(state: NavState, graph: VaultGraph): number {
-  return graph.adjacency.get(state.focusedNodeId)?.size ?? 0
-}
-
-export function navReducer(state: NavState, action: NavAction, _graph?: VaultGraph): NavState {
+export function navReducer(state: NavState, action: NavAction, graph?: VaultGraph): NavState {
   switch (action.type) {
     case 'AIM':
       return state
@@ -42,13 +38,13 @@ export function navReducer(state: NavState, action: NavAction, _graph?: VaultGra
     }
 
     case 'CYCLE_CW': {
-      const count = action.ring1Count
+      const count = graph?.adjacency.get(state.focusedNodeId)?.size ?? 0
       if (count === 0) return state
       return { ...state, carouselOffset: (state.carouselOffset + 1) % count }
     }
 
     case 'CYCLE_CCW': {
-      const count = action.ring1Count
+      const count = graph?.adjacency.get(state.focusedNodeId)?.size ?? 0
       if (count === 0) return state
       return { ...state, carouselOffset: (state.carouselOffset - 1 + count) % count }
     }
@@ -80,8 +76,3 @@ export function navReducer(state: NavState, action: NavAction, _graph?: VaultGra
   }
 }
 
-export function reduce(state: NavState, action: NavAction, _graph?: VaultGraph): NavState {
-  return navReducer(state, action)
-}
-
-export { ring1Count }

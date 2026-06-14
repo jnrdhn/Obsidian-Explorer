@@ -71,19 +71,20 @@ describe('navReducer', () => {
 
   it('CYCLE_CW wraps carousel offset in BFS mode', () => {
     const state: NavState = { ...initialNavState, focusedNodeId: 'a', carouselOffset: 1, mode: 'RadialNav_BFS' }
-    const next = navReducer(state, { type: 'CYCLE_CW', ring1Count: 2 }, graph)
+    const next = navReducer(state, { type: 'CYCLE_CW' }, graph)
     expect(next.carouselOffset).toBe(0) // (1+1) % 2 = 0
   })
 
   it('CYCLE_CCW wraps carousel offset backwards in BFS mode', () => {
+    const g3 = makeGraph({ a: ['b', 'c', 'd'], b: ['a'], c: ['a'], d: ['a'] })
     const state: NavState = { ...initialNavState, focusedNodeId: 'a', carouselOffset: 0, mode: 'RadialNav_BFS' }
-    const next = navReducer(state, { type: 'CYCLE_CCW', ring1Count: 3 }, graph)
+    const next = navReducer(state, { type: 'CYCLE_CCW' }, g3)
     expect(next.carouselOffset).toBe(2) // (0-1+3) % 3 = 2
   })
 
   it('CYCLE_CW wraps carousel offset in DFS mode', () => {
     const state: NavState = { ...initialNavState, focusedNodeId: 'a', carouselOffset: 1, mode: 'RadialNav_DFS' }
-    const next = navReducer(state, { type: 'CYCLE_CW', ring1Count: 2 }, graph)
+    const next = navReducer(state, { type: 'CYCLE_CW' }, graph)
     expect(next.carouselOffset).toBe(0) // same logic as BFS
   })
 })
